@@ -4,43 +4,36 @@
 
 一个原生 macOS 桌面小组件：贴在桌面层显示 JustMySocks 账号级流量使用情况（账号下所有设备共用同一份数据）。
 
-纯原生实现：1 个 Swift 文件 + 1 个很小的 ObjC 运行时辅助文件，不依赖 Xcode、Electron、SwiftUI App 生命周期或任何第三方库，用系统自带的 Command Line Tools 即可编译成独立 `.app`。
+纯原生实现：Swift + 一个很小的 ObjC 运行时辅助文件，不依赖 Xcode、Electron 或任何第三方库，用系统自带的 Command Line Tools 即可编译成独立 `.app`。
 
 ## 功能
 
 - 显示：已用 / 总量、进度条、剩余流量、重置日倒计时
-- **数据刷新**：启动时刷新；每 5 分钟自动刷新；双击卡片立即刷新；右键「立即刷新」；睡眠唤醒后刷新；请求失败保留上次数据并标注
-- **原生尺寸与网格**：按 macOS 桌面原生 Medium 小组件实测尺寸 **344×164 pt** 制作；圆角 28 pt 连续曲率；内容边距 16 pt；最小字号 11 pt；拖动按 180 pt 步进对齐原生小组件网格（164 pt 小格 + 16 pt 间距）
-- **拖动吸附预览**：拖动时卡片自由跟手，同时目标格子显示半透明圆角预览框；松手后缓动动画吸附过去；靠近屏幕边缘磁吸；位置会被记住
-- **主题**：
-  - 极夜（深色渐变）
-  - 晨雾（浅色）
-  - 透明玻璃（原生 Liquid Glass `NSGlassEffectView`，macOS 26+；失焦也保持聚焦时的通透高光外观）
-- **账号设置**：只需粘贴 JustMySocks 订阅链接（自动解析 `service` / `id`），可选填后台前缀地址（例如 `https://justmysocks6.net`）；留空自动依次尝试 `justmysocks6.net` → `justmysocks5.net` → `justmysocks.net`
-- **开机启动**：右键菜单一键开关（写入 `~/Library/LaunchAgents`）
-- 右键菜单：立即刷新 / 打开 JustMySocks 后台 / 账号设置… / 主题 / 网格吸附 / 开机启动 / 移回屏幕右上角 / 退出
+- **数据刷新**：启动刷新；每 5 分钟自动刷新；双击卡片立即刷新；右键「立即刷新」；睡眠唤醒刷新；请求失败保留上次数据；超过 15 分钟未更新时状态点与底部文字变为橙色提示
+- **原生尺寸与网格**：按 macOS 桌面原生 Medium 小组件实测尺寸 **344×164 pt**；圆角 28 pt 连续曲率；内容边距 16 pt；最小字号 11 pt；拖动按 180 pt 步进对齐原生小组件网格
+- **拖动吸附预览**：拖动时自由跟手，目标格子显示半透明圆角预览框；松手后缓动动画吸附；靠近屏幕边缘磁吸；位置记忆
+- **主题**：极夜（深色）/ 晨雾（浅色）/ 透明玻璃（原生 Liquid Glass `NSGlassEffectView`，macOS 26+，失焦保持聚焦高光）
+- **账号设置**：粘贴 JustMySocks 订阅链接（自动解析 `service` / `id`），可选填后台前缀地址（如 `https://justmysocks6.net`）；留空自动依次尝试 `justmysocks6.net` → `justmysocks5.net` → `justmysocks.net`
+- **开机启动**：右键菜单一键开关（LaunchAgent）
 
 ## 系统要求
 
-- macOS 13+（Liquid Glass 透明玻璃需要 macOS 26+，旧系统自动回退为 `NSVisualEffectView` 毛玻璃）
-- 编译需要 Command Line Tools（`xcode-select --install`，提供 `swiftc` / `clang`）
+- macOS 13+（Liquid Glass 需要 macOS 26+，旧系统自动回退 `NSVisualEffectView` 毛玻璃）
+- 编译需要 Command Line Tools（`xcode-select --install`）
 - 当前产物为 Apple Silicon（arm64）
 
 ## 构建与安装
 
 ```bash
-# 编译并安装到 ~/Applications/JMSUsage.app，然后启动
-./install.sh
-
-# 登录后自动启动（等价于右键菜单里的「开机启动」）
-./install.sh autostart
-./install.sh noautostart
-./install.sh uninstall
+./install.sh              # 编译并安装到 ~/Applications/JMSUsage.app，然后启动
+./install.sh autostart    # 登录后自动启动（等价于右键菜单里的「开机启动」）
+./install.sh noautostart  # 关闭开机自启
+./install.sh uninstall    # 卸载 App 和开机自启（源码与日志保留）
 ```
 
 只想重新编译：`./build.sh`，产物在 `dist/JMSUsage.app`。
 
-首次使用：点击桌面卡片右键 →「账号设置…」→ 粘贴 JustMySocks 订阅链接 → 保存，卡片会立即刷新。
+首次使用：右键卡片 →「账号设置…」→ 粘贴 JustMySocks 订阅链接 → 保存，卡片会立即刷新。
 
 ## 配置
 
@@ -61,41 +54,46 @@
 流量接口：`https://<host>/members/getbwcounter.php?service=<service>&id=<id>`，返回 JSON：
 `monthly_bw_limit_b`（月上限，字节）、`bw_counter_b`（本周期已用，字节）、`bw_reset_day_of_month`（重置日，洛杉矶时间）。
 
-## 实现笔记（供参考）
-
-- **桌面层窗口**：无边框透明 `NSWindow`，窗口层级设在 `CGWindowLevelForKey(.desktopIconWindow) + 1` —— 盖在桌面图标之上、普通窗口之下；`collectionBehavior` 为 `[.canJoinAllSpaces, .stationary, .ignoresCycle]`。
-- **原生尺寸**：从网页/资料里只能查到 iOS 的小组件尺寸表（170×170 / 364×170），macOS 桌面小组件实际为 **164×164 小格 + 16pt 间距 → Medium 344×164**，圆角约 28pt、边距 16pt 都是逐像素量出来的。
-- **Liquid Glass**：旧版 Command Line Tools SDK 没有 `NSGlassEffectView` 头文件，因此用 ObjC 运行时 `NSClassFromString` + KVC 调用（`style=1` 即 clear）。`NSGlassEffectView` 在窗口失焦时会隐藏高光描边、整体变灰；`GlassHelper.m` 里的 `NSWindow` 子类覆盖了 `_isKeyWindow` / `_hasActiveAppearance` 等私有查询，让玻璃始终按聚焦状态渲染。**注意：这依赖 AppKit 私有方法，未来 macOS 更新可能失效。**
-- **吸附动画**：桌面层无边框窗口上 `NSWindow.animator().setFrameOrigin` 不会生效，改用 120fps 定时器自驱动 easeOutCubic 插值。
-- **预览框**：独立透明 `NSWindow`（忽略鼠标事件，位于卡片窗口下方），拖动时跟随网格目标位置。
-- **主题绘制**：文字、进度条、卡片渐变全部用 `NSString.draw` 手绘，避免额外视图层干扰玻璃效果。
-
-## 文件结构
+## 目录结构
 
 ```
-.
-├── main.swift        应用全部逻辑（约 1100 行，单文件）
-├── GlassHelper.m     NSGlassEffectView 运行时创建 + 常亮聚焦窗口子类
-├── Bridging.h        Swift / ObjC 桥接声明
-├── build.sh          编译并组装 JMSUsage.app
-├── install.sh        安装 / 开机自启 / 卸载脚本
-├── LICENSE           MITNC-1.0
+jms-widget/
+├── main.swift                    入口（单实例检查 + NSApplication 启动）
+├── Core/                         与 UI 无关的核心逻辑
+│   ├── Models.swift              Usage / JMSConfig / FetchError
+│   ├── Theme.swift               三套主题与配色
+│   ├── Logging.swift             轻量日志（~/Library/Logs/JMSUsage.log）
+│   ├── Formatting.swift          流量、日期格式化与过期判断
+│   ├── Account.swift             订阅链接解析、配置读写、前缀规范化
+│   └── Networking.swift          JMS 流量接口请求（系统代理 → 本地代理 → 备用域名）
+├── UI/
+│   ├── WidgetView.swift          事件处理、背景、状态点、公共绘制工具
+│   ├── WidgetView+Content.swift  数据区与空/加载状态绘制
+│   └── PreviewView.swift         拖动吸附预览框
+├── App/
+│   ├── AppDelegate.swift         窗口创建、刷新调度、缓存、过期检查
+│   ├── AppDelegate+Layout.swift  吸附、拖动预览、位置记忆、缓动动画
+│   └── AppDelegate+Menu.swift    右键菜单、账号设置弹窗、开机自启（LaunchAgent）
+├── Native/
+│   ├── GlassHelper.m             Liquid Glass 视图创建 + 常亮聚焦窗口子类
+│   └── Bridging.h                Swift / ObjC 桥接声明
+├── build.sh / install.sh         构建 / 安装脚本
+├── LICENSE                       MITNC-1.0
 └── README.md
 ```
 
-运行数据位置：
+## 实现笔记（供参考）
 
-- 安装位置：`~/Applications/JMSUsage.app`
-- 账号配置：`~/.config/jms-widget/config.json`
-- 偏好设置（UserDefaults）：主题、网格吸附开关、窗口位置、上次流量缓存
-- 开机自启：`~/Library/LaunchAgents/com.jmsusage.widget.plist`
-- 日志：`~/Library/Logs/JMSUsage.log`
+- **原生尺寸**：从资料里只能查到 iOS 的小组件尺寸表（170×170 / 364×170），macOS 桌面小组件实测为 **164×164 小格 + 16pt 间距 → Medium 344×164**，圆角 28pt、边距 16pt。
+- **Liquid Glass**：旧版 Command Line Tools SDK 没有 `NSGlassEffectView` 头文件，用 ObjC 运行时 `NSClassFromString` + KVC 调用（`style=1` clear）。`NSGlassEffectView` 失焦时会隐藏高光描边变灰；`GlassHelper.m` 的 `NSWindow` 子类覆盖 `_isKeyWindow` / `_hasActiveAppearance` 等私有查询，让玻璃始终按聚焦状态渲染。**依赖 AppKit 私有方法，未来 macOS 更新可能失效。**
+- **吸附动画**：桌面层无边框窗口上 `NSWindow.animator().setFrameOrigin` 不生效，改用 120fps 定时器自驱动 easeOutCubic 插值。
+- **状态提示**：正常只显示「更新于 HH:mm」；失败或超过 15 分钟未更新时才显示橙色提示；操作说明不常驻界面（双击刷新、右键菜单是快捷方式，右键「立即刷新」是主要入口）。
 
 ## 隐私
 
-- 不包含任何遥测或第三方服务；App 只直接请求 JustMySocks 的流量查询接口。
-- 订阅链接 / UUID 只保存在本机 `~/.config/jms-widget/config.json`（600 权限），不会写入仓库或日志。
-- 仓库内不包含任何账号信息、编译产物或本地配置。
+- 不包含任何遥测或第三方服务；App 只直接请求 JustMySocks 流量接口。
+- 订阅链接 / UUID 只保存在本机 `~/.config/jms-widget/config.json`（600 权限），不写入日志、不进入仓库。
+- 仓库不包含账号信息、编译产物或本地配置。
 
 ## License
 

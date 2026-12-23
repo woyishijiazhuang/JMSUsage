@@ -44,10 +44,18 @@ PLIST
 echo "==> 编译 Liquid Glass 辅助文件"
 mkdir -p build
 SDK="$(xcrun --show-sdk-path)"
-clang -c GlassHelper.m -o build/GlassHelper.o -fobjc-arc -isysroot "$SDK" -mmacosx-version-min=13.0
+clang -c Native/GlassHelper.m -o build/GlassHelper.o -fobjc-arc -isysroot "$SDK" -mmacosx-version-min=13.0
 
-echo "==> 编译 main.swift"
-swiftc -O -swift-version 5 main.swift build/GlassHelper.o -import-objc-header Bridging.h -o "$APP/Contents/MacOS/$APP_NAME" -framework AppKit
+echo "==> 编译 Swift 源码"
+swiftc -O -swift-version 5 \
+    main.swift \
+    Core/*.swift \
+    UI/*.swift \
+    App/*.swift \
+    build/GlassHelper.o \
+    -import-objc-header Native/Bridging.h \
+    -o "$APP/Contents/MacOS/$APP_NAME" \
+    -framework AppKit
 
 echo "==> 临时签名"
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
