@@ -50,7 +50,7 @@ extension AppDelegate {
         defaults.set(Double(origin.y), forKey: "originY")
     }
 
-    /// 把任意位置换算成吸附后的位置：24pt 网格 + 距屏幕边缘 24pt 内磁吸，并保证不出可见区域
+    /// 把任意位置换算成吸附后的位置：180pt 网格 + 距屏幕边缘 24pt 内磁吸，并保证不出可见区域
     func snappedOrigin(_ free: NSPoint) -> NSPoint {
         var origin = free
         let frame = NSRect(origin: origin, size: NSSize(width: W, height: H))

@@ -8,12 +8,19 @@ func trimNumber(_ v: Double) -> String {
     return String(format: "%.2f", v)
 }
 
+private let laCalendar: Calendar = {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "America/Los_Angeles") ?? .current
+    return cal
+}()
+
 func humanParts(_ bytes: Int64) -> (String, String) {
-    let b = Double(max(0, bytes))
+    let clamped = max(0, bytes)
+    let b = Double(clamped)
     if b >= 1_000_000_000 { return (trimNumber(b / 1_000_000_000), "GB") }
     if b >= 1_000_000 { return (trimNumber(b / 1_000_000), "MB") }
     if b >= 1_000 { return (trimNumber(b / 1_000), "KB") }
-    return ("\(bytes)", "B")
+    return ("\(clamped)", "B")
 }
 
 func human(_ bytes: Int64) -> String {
@@ -24,8 +31,7 @@ func human(_ bytes: Int64) -> String {
 /// 下一个重置日（洛杉矶时间）以及距离今天还有几天
 func nextResetInfo(day: Int, now: Date = Date()) -> (date: Date, days: Int)? {
     guard (1...31).contains(day) else { return nil }
-    var cal = Calendar(identifier: .gregorian)
-    cal.timeZone = TimeZone(identifier: "America/Los_Angeles") ?? .current
+    let cal = laCalendar
     let today = cal.dateComponents([.year, .month, .day], from: now)
     guard var y = today.year, var m = today.month, let d = today.day else { return nil }
     if d >= day {

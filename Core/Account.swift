@@ -36,31 +36,45 @@ func loadConfig() -> JMSConfig? {
     let prefixHost = (obj["prefix"] as? String).flatMap { normalizePrefixHost($0) }
     if let urlStr = obj["url"] as? String, let parsed = parseSubscription(urlStr) {
         return JMSConfig(service: parsed.service, id: parsed.id,
-                         host: prefixHost ?? parsed.host, urlString: urlStr)
+                         host: prefixHost ?? parsed.host,
+                         explicitPrefix: prefixHost,
+                         urlString: urlStr)
     }
     if let service = obj["service"] as? String, let id = obj["id"] as? String,
        !service.isEmpty, !id.isEmpty {
         let fallbackURL = "https://jmssub.net/members/getsub.php?service=\(service)&id=\(id)&format=clash"
-        return JMSConfig(service: service, id: id, host: prefixHost, urlString: fallbackURL)
+        return JMSConfig(service: service, id: id,
+                         host: prefixHost,
+                         explicitPrefix: prefixHost,
+                         urlString: fallbackURL)
     }
     return nil
 }
 
 func saveAccountConfig(urlString: String, prefixHost: String?) -> Bool {
-        let dir = home.appendingPathComponent(".config/jms-widget", isDirectory: true)
-        let url = dir.appendingPathComponent("config.json")
-        var obj: [String: String] = ["url": urlString]
-        if let prefixHost = prefixHost, !prefixHost.isEmpty {
-            obj["prefix"] = "https://\(prefixHost)"
-        }
-        do {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let data = try JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys])
-            try data.write(to: url, options: .atomic)
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-            return true
-        } catch {
-            log("save config failed: \(error.localizedDescription)")
-            return false
-        }
+    let dir = home.appendingPathComponent(".config/jms-widget", isDirectory: true)
+    let url = dir.appendingPathComponent("config.json")
+    var obj: [String: String] = ["url": urlString]
+    if let prefixHost = prefixHost, !prefixHost.isEmpty {
+        obj["prefix"] = "https://\(prefixHost)"
     }
+    do {
+        let fm = FileManager.default
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let data = try JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys])
+        let tmp = dir.appendingPathComponent(".config.json.tmp.\(UUID().uuidString)")
+        guard fm.createFile(atPath: tmp.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
+            throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError)
+        }
+        defer { try? fm.removeItem(at: tmp) }
+        if fm.fileExists(atPath: url.path) {
+            _ = try fm.replaceItemAt(url, withItemAt: tmp)
+        } else {
+            try fm.moveItem(at: tmp, to: url)
+        }
+        return true
+    } catch {
+        log("save config failed: \(error.localizedDescription)")
+        return false
+    }
+}

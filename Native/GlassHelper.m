@@ -6,9 +6,19 @@ NSView * _Nullable JMSMakeGlassView(NSRect frame, NSInteger style, CGFloat radiu
     Class cls = NSClassFromString(@"NSGlassEffectView");
     if (!cls) return nil;
     NSView *v = [[cls alloc] initWithFrame:frame];
-    [v setValue:@(style) forKey:@"style"];
-    [v setValue:@(radius) forKey:@"cornerRadius"];
-    [v setValue:@YES forKey:@"clipsToBounds"];
+    @try {
+        if ([v respondsToSelector:NSSelectorFromString(@"setStyle:")]) {
+            [v setValue:@(style) forKey:@"style"];
+        }
+        if ([v respondsToSelector:NSSelectorFromString(@"setCornerRadius:")]) {
+            [v setValue:@(radius) forKey:@"cornerRadius"];
+        }
+        if ([v respondsToSelector:NSSelectorFromString(@"setClipsToBounds:")]) {
+            [v setValue:@YES forKey:@"clipsToBounds"];
+        }
+    } @catch (NSException *exception) {
+        return nil;
+    }
     return v;
 }
 

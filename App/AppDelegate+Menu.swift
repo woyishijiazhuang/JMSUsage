@@ -171,7 +171,7 @@ extension AppDelegate {
 
         let prefixField = NSTextField(frame: NSRect(x: 0, y: 52, width: width, height: 24))
         prefixField.placeholderString = "留空自动；例如 https://justmysocks6.net"
-        prefixField.stringValue = current?.host.map { "https://\($0)" } ?? ""
+        prefixField.stringValue = current?.explicitPrefix.map { "https://\($0)" } ?? ""
         prefixField.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         acc.addSubview(prefixField)
 

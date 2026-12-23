@@ -184,19 +184,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func saveCache(_ u: Usage) {
-        defaults.set(Double(u.limitBytes), forKey: "cache.limit")
-        defaults.set(Double(u.usedBytes), forKey: "cache.used")
+        defaults.set(NSNumber(value: u.limitBytes), forKey: "cache.limit")
+        defaults.set(NSNumber(value: u.usedBytes), forKey: "cache.used")
         defaults.set(u.resetDay, forKey: "cache.resetDay")
         defaults.set(u.fetchedAt.timeIntervalSince1970, forKey: "cache.fetchedAt")
     }
 
     func loadCached() {
         guard defaults.object(forKey: "cache.fetchedAt") != nil else { return }
-        let limit = Int64(defaults.double(forKey: "cache.limit"))
-        let used = Int64(defaults.double(forKey: "cache.used"))
+        let limit = (defaults.object(forKey: "cache.limit") as? NSNumber)?.int64Value ?? 0
+        let used = (defaults.object(forKey: "cache.used") as? NSNumber)?.int64Value ?? 0
         let day = defaults.integer(forKey: "cache.resetDay")
         let t = defaults.double(forKey: "cache.fetchedAt")
-        guard day > 0, limit > 0, t > 0 else { return }
+        guard (1...31).contains(day), limit > 0, used >= 0, t > 0 else { return }
         view.usage = Usage(limitBytes: limit, usedBytes: used, resetDay: day,
                            fetchedAt: Date(timeIntervalSince1970: t))
     }

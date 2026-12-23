@@ -17,9 +17,10 @@ extension WidgetView {
         let bigAttrs = textAttributes(font: bigFont, color: p.primaryText)
         (num as NSString).draw(at: NSPoint(x: pad, y: 30), withAttributes: bigAttrs)
         let numW = (num as NSString).size(withAttributes: bigAttrs).width
+        let unitFont = NSFont.systemFont(ofSize: 13, weight: .medium)
         drawText(unit, at: NSPoint(x: pad + numW + 6, y: 47.5),
-                 font: .systemFont(ofSize: 13, weight: .medium), color: p.secondaryText)
-        let unitW = textWidth(unit, font: .systemFont(ofSize: 13, weight: .medium))
+                 font: unitFont, color: p.secondaryText)
+        let unitW = textWidth(unit, font: unitFont)
         drawText("已用", at: NSPoint(x: pad + numW + 6 + unitW + 6, y: 47.5),
                  font: .systemFont(ofSize: 13, weight: .regular), color: p.tertiaryText)
 
@@ -73,37 +74,55 @@ extension WidgetView {
 
         // 底部状态（HIG：字号不小于 11pt）
         let footerFont = NSFont.systemFont(ofSize: 11, weight: .regular)
+        let footerRect = NSRect(x: pad, y: 131.5, width: W - pad * 2, height: 18)
         let timeText = Self.timeFormatter.string(from: usage.fetchedAt)
         if let err = errorText {
-            drawText("更新失败（\(err)）· 显示 \(timeText) 的数据", at: NSPoint(x: pad, y: 131.5),
-                     font: footerFont, color: p.warn)
+            drawSingleLineTruncated("更新失败（\(err)）· 显示 \(timeText) 的数据", in: footerRect,
+                                    font: footerFont, color: p.warn)
         } else if loading {
-            drawText("正在刷新… · 上次 \(timeText)", at: NSPoint(x: pad, y: 131.5),
-                     font: footerFont, color: p.tertiaryText)
+            drawSingleLineTruncated("正在刷新… · 上次 \(timeText)", in: footerRect,
+                                    font: footerFont, color: p.tertiaryText)
         } else if isDataStale(usage.fetchedAt) {
-            drawText("已超过 15 分钟未更新 · 上次 \(timeText)", at: NSPoint(x: pad, y: 131.5),
-                     font: footerFont, color: p.warn)
+            drawSingleLineTruncated("已超过 15 分钟未更新 · 上次 \(timeText)", in: footerRect,
+                                    font: footerFont, color: p.warn)
         } else {
-            drawText("更新于 \(timeText)", at: NSPoint(x: pad, y: 131.5),
-                     font: footerFont, color: p.tertiaryText)
+            drawSingleLineTruncated("更新于 \(timeText)", in: footerRect,
+                                    font: footerFont, color: p.tertiaryText)
         }
     }
 
     func drawEmptyState(width W: CGFloat, palette p: Palette) {
+        let H = bounds.height
+        let pad: CGFloat = 16
         if loading {
             drawCentered("正在获取流量数据…", y: 64,
                          font: .systemFont(ofSize: 14, weight: .medium), color: p.secondaryText, width: W)
             drawCentered("首次加载约需几秒", y: 88,
                          font: .systemFont(ofSize: 11, weight: .regular), color: p.tertiaryText, width: W)
         } else {
-            drawCentered("暂时拿不到流量数据", y: 56,
-                         font: .systemFont(ofSize: 14, weight: .medium), color: p.primaryText, width: W)
-            if let err = errorText {
-                drawCentered(err, y: 80,
-                             font: .systemFont(ofSize: 11, weight: .regular), color: p.secondaryText, width: W)
+            let maxW = max(60, W - pad * 2)
+            let titleFont = NSFont.systemFont(ofSize: 14, weight: .medium)
+            let errFont = NSFont.systemFont(ofSize: 11, weight: .regular)
+            let hintFont = NSFont.systemFont(ofSize: 11, weight: .regular)
+            if let err = errorText, !err.isEmpty {
+                let errAttrs = centeredWrappedAttributes(font: errFont, color: p.secondaryText)
+                let errH = min(H - 84, ceil((err as NSString).boundingRect(
+                    with: NSSize(width: maxW, height: .greatestFiniteMagnitude),
+                    options: [.usesLineFragmentOrigin, .usesFontLeading],
+                    attributes: errAttrs
+                ).height))
+                let totalH = 19 + 6 + errH + 8 + 15
+                let topY = max(36, (H - totalH) / 2 + 4)
+                drawCentered("暂时拿不到流量数据", y: topY, font: titleFont, color: p.primaryText, width: W)
+                (err as NSString).draw(
+                    in: NSRect(x: pad, y: topY + 25, width: maxW, height: max(16, errH)),
+                    withAttributes: errAttrs
+                )
+                drawCentered("双击重试", y: min(H - 24, topY + 25 + errH + 8), font: hintFont, color: p.tertiaryText, width: W)
+            } else {
+                drawCentered("暂时拿不到流量数据", y: 62, font: titleFont, color: p.primaryText, width: W)
+                drawCentered("双击重试", y: 88, font: hintFont, color: p.tertiaryText, width: W)
             }
-            drawCentered("双击重试", y: 104,
-                         font: .systemFont(ofSize: 11, weight: .regular), color: p.tertiaryText, width: W)
         }
     }
 

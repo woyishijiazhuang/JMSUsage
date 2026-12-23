@@ -5,8 +5,12 @@ final class WidgetView: NSView {
     var errorText: String?
     var loading = false
     var theme: Theme = .dark {
-        didSet { needsDisplay = true }
+        didSet {
+            activePalette = palette(for: theme)
+            needsDisplay = true
+        }
     }
+    private var activePalette: Palette = palette(for: .dark)
 
     var onRefresh: (() -> Void)?
     var onMoveEnded: (() -> Void)?
@@ -128,10 +132,27 @@ final class WidgetView: NSView {
 
     func textAttributes(font: NSFont, color: NSColor) -> [NSAttributedString.Key: Any] {
         var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
-        if let shadow = palette(for: theme).textShadow {
+        if let shadow = activePalette.textShadow {
             attrs[.shadow] = shadow
         }
         return attrs
+    }
+
+    func centeredWrappedAttributes(font: NSFont, color: NSColor) -> [NSAttributedString.Key: Any] {
+        var attrs = textAttributes(font: font, color: color)
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.lineBreakMode = .byWordWrapping
+        attrs[.paragraphStyle] = style
+        return attrs
+    }
+
+    func drawSingleLineTruncated(_ string: String, in rect: NSRect, font: NSFont, color: NSColor) {
+        var attrs = textAttributes(font: font, color: color)
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        attrs[.paragraphStyle] = style
+        (string as NSString).draw(in: rect, withAttributes: attrs)
     }
 
     func drawText(_ string: String, at point: NSPoint, font: NSFont, color: NSColor) {
