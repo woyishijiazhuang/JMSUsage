@@ -58,7 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.backgroundColor = .clear
         window.hasShadow = false
         // 桌面层：盖在桌面图标之上、普通窗口之下（像系统桌面小组件一样）
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        // 与系统原生桌面小组件同层，避免被 macOS 27 菜单栏下方的 underbelly 窗口（低一层）遮住产生“头部阴影”
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 2)
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
@@ -67,43 +68,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let container = NSView(frame: rect)
         container.autoresizingMask = [.width, .height]
         window.contentView = container
-
-        // 玻璃背景层（仅“磨砂玻璃”主题 / 显示桌面时显示）
-        // 优先使用 macOS 26+ 的 NSGlassEffectView（原生 Liquid Glass，style 1 = clear）
-        if let g = JMSMakeGlassView(rect, 1, 28) {
-            g.translatesAutoresizingMaskIntoConstraints = false
-            g.isHidden = true
-            container.addSubview(g)
-            NSLayoutConstraint.activate([
-                g.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                g.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-                g.topAnchor.constraint(equalTo: container.topAnchor),
-                g.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            ])
-            glassView = g
-        } else {
-            // 旧系统回退：NSVisualEffectView 毛玻璃
-            let ev = NSVisualEffectView(frame: rect)
-            ev.translatesAutoresizingMaskIntoConstraints = false
-            ev.material = .underWindowBackground
-            ev.blendingMode = .behindWindow
-            ev.state = .active
-            ev.appearance = NSAppearance(named: .darkAqua)
-            ev.isEmphasized = true
-            ev.wantsLayer = true
-            ev.layer?.cornerRadius = 28
-            ev.layer?.cornerCurve = .continuous
-            ev.layer?.masksToBounds = true
-            ev.isHidden = true
-            container.addSubview(ev)
-            NSLayoutConstraint.activate([
-                ev.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 1),
-                ev.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -1),
-                ev.topAnchor.constraint(equalTo: container.topAnchor, constant: 1),
-                ev.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -1),
-            ])
-            fallbackEffect = ev
-        }
 
         view = WidgetView(frame: rect)
         view.autoresizingMask = [.width, .height]
@@ -148,9 +112,60 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applyTheme(_ theme: Theme) {
         defaults.set(theme.rawValue, forKey: "theme")
         view.theme = theme
-        glassView?.isHidden = (theme != .glass)
-        fallbackEffect?.isHidden = (theme != .glass)
+        if theme == .glass {
+            ensureGlassBackdrop()
+            glassView?.isHidden = false
+            fallbackEffect?.isHidden = false
+        } else {
+            removeGlassBackdrop()
+        }
         view.needsDisplay = true
+    }
+
+    /// 仅在透明玻璃主题时创建 NSGlassEffectView；普通主题不实例化这套视图。
+    private func ensureGlassBackdrop() {
+        guard glassView == nil, fallbackEffect == nil,
+              let container = window.contentView, let hostView = view else { return }
+        let rect = container.bounds
+        if let g = JMSMakeGlassView(rect, 1, 28) {
+            g.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(g, positioned: .below, relativeTo: hostView)
+            NSLayoutConstraint.activate([
+                g.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                g.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                g.topAnchor.constraint(equalTo: container.topAnchor),
+                g.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            ])
+            glassView = g
+        } else {
+            let ev = NSVisualEffectView(frame: rect)
+            ev.translatesAutoresizingMaskIntoConstraints = false
+            ev.material = .underWindowBackground
+            ev.blendingMode = .behindWindow
+            ev.state = .active
+            ev.appearance = NSAppearance(named: .darkAqua)
+            ev.isEmphasized = true
+            ev.wantsLayer = true
+            ev.layer?.cornerRadius = 28
+            ev.layer?.cornerCurve = .continuous
+            ev.layer?.masksToBounds = true
+            container.addSubview(ev, positioned: .below, relativeTo: hostView)
+            NSLayoutConstraint.activate([
+                ev.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 1),
+                ev.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -1),
+                ev.topAnchor.constraint(equalTo: container.topAnchor, constant: 1),
+                ev.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -1),
+            ])
+            fallbackEffect = ev
+        }
+    }
+
+    /// 切到普通主题时移除并释放玻璃视图。
+    private func removeGlassBackdrop() {
+        glassView?.removeFromSuperview()
+        glassView = nil
+        fallbackEffect?.removeFromSuperview()
+        fallbackEffect = nil
     }
 
     // MARK: Data

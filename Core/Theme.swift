@@ -63,9 +63,9 @@ func palette(for theme: Theme) -> Palette {
     case .light:
         return Palette(
             drawsCard: true,
-            cardTop: NSColor(calibratedRed: 0.99, green: 0.99, blue: 1.00, alpha: 0.95),
-            cardBottom: NSColor(calibratedRed: 0.90, green: 0.92, blue: 0.97, alpha: 0.95),
-            cardStroke: NSColor(calibratedWhite: 0, alpha: 0.10),
+            cardTop: NSColor(calibratedRed: 0.985, green: 0.988, blue: 1.00, alpha: 0.96),
+            cardBottom: NSColor(calibratedRed: 0.935, green: 0.945, blue: 0.98, alpha: 0.95),
+            cardStroke: NSColor(calibratedWhite: 0, alpha: 0.08),
             primaryText: NSColor(calibratedRed: 0.10, green: 0.11, blue: 0.16, alpha: 0.95),
             secondaryText: NSColor(calibratedRed: 0.10, green: 0.11, blue: 0.16, alpha: 0.62),
             tertiaryText: NSColor(calibratedRed: 0.10, green: 0.11, blue: 0.16, alpha: 0.42),

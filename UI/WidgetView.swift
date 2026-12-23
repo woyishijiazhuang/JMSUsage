@@ -27,8 +27,23 @@ final class WidgetView: NSView {
     private var didDrag = false
     private var isDragging = false
 
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.contentsGravity = .resize
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsDisplay = true
+    }
 
     // MARK: 事件
 
@@ -81,8 +96,39 @@ final class WidgetView: NSView {
 
     // MARK: 绘制
 
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
+    /// 不用 NSView.draw(_:)（macOS 27 的延迟重绘会走 CA::CG::Queue，首次会加载约 180 MB 的
+    /// Metal binary archive），而是自己用 CPU 位图上下文渲染成 CGImage，再赋给 layer.contents。
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        guard let layer = layer else { return }
+        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        guard let image = renderImage(scale: scale) else { return }
+        layer.contentsScale = scale
+        layer.contentsGravity = .resize
+        layer.contents = image
+    }
+
+    private func renderImage(scale: CGFloat) -> CGImage? {
+        let size = bounds.size
+        let pw = Int(ceil(size.width * scale))
+        let ph = Int(ceil(size.height * scale))
+        guard pw > 0, ph > 0,
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: pw, height: ph, bitsPerComponent: 8,
+                                  bytesPerRow: 0, space: space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.translateBy(x: 0, y: CGFloat(ph))
+        ctx.scaleBy(x: scale, y: -scale)
+        let nsCtx = NSGraphicsContext(cgContext: ctx, flipped: true)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = nsCtx
+        drawContents()
+        NSGraphicsContext.restoreGraphicsState()
+        return ctx.makeImage()
+    }
+
+    private func drawContents() {
         let p = palette(for: theme)
         let bounds = self.bounds
         let card = bounds.insetBy(dx: 1, dy: 1)
