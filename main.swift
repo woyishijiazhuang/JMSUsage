@@ -527,8 +527,6 @@ final class WidgetView: NSView {
             drawText("更新于 \(timeText)", at: NSPoint(x: pad, y: 131.5),
                      font: footerFont, color: p.tertiaryText)
         }
-        drawRightText("双击刷新 · 右键菜单", rightX: rightEdge, y: 131.5,
-                      font: footerFont, color: p.tertiaryText)
     }
 
     private func drawEmptyState(width W: CGFloat, palette p: Palette) {
@@ -544,7 +542,7 @@ final class WidgetView: NSView {
                 drawCentered(err, y: 80,
                              font: .systemFont(ofSize: 11, weight: .regular), color: p.secondaryText, width: W)
             }
-            drawCentered("双击重试 · 右键菜单", y: 104,
+            drawCentered("双击重试", y: 104,
                          font: .systemFont(ofSize: 11, weight: .regular), color: p.tertiaryText, width: W)
         }
     }
